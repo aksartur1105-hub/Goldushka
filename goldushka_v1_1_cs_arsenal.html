@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Goldushka v1.1 — CS Arsenal & Sound</title>
+<style>
+  :root {
+    --bg: #0c0f16;
+    --panel: #151b26;
+    --accent: #f59e0b;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+  }
+  * { box-sizing: border-box; touch-action: none; user-select: none; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+  .screen { display: none; width: 100vw; height: 100vh; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  #menu { padding: 14px; gap: 12px; overflow-y: auto; }
+  .top-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--panel); padding: 10px 14px; border-radius: 12px;
+  }
+  .wallet {
+    background: #232c3d; border: 1px solid var(--accent); color: var(--accent);
+    padding: 6px 12px; border-radius: 999px; font-weight: 700;
+  }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .chip {
+    background: var(--panel); border: 1px solid #2b3548; color: var(--text);
+    padding: 8px 12px; border-radius: 10px; font-weight: 600; font-size: 13px;
+  }
+  .chip.active { border-color: var(--accent); background: #262219; color: var(--accent); }
+  .skins {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px;
+  }
+  .skin-card {
+    background: var(--panel); border: 2px solid #263042; border-radius: 12px;
+    padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .skin-card.selected { border-color: var(--accent); }
+  .skin-preview { height: 42px; border-radius: 8px; }
+  .skin-name { font-weight: 700; font-size: 14px; }
+  .skin-sub { font-size: 12px; color: var(--muted); }
+  .play-btn {
+    background: var(--accent); color: #111; border: none; border-radius: 12px;
+    padding: 14px; font-size: 18px; font-weight: 900; letter-spacing: 0.5px;
+  }
+
+  #game { position: relative; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .hud-top {
+    position: absolute; top: 8px; left: 8px; right: 8px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none;
+  }
+  .hud-box {
+    background: rgba(15, 20, 30, 0.85); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.45;
+  }
+  .hud-controls { display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
+  .mini-btn {
+    background: rgba(21, 27, 38, 0.92); color: var(--text); border: 1px solid #374151;
+    border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700;
+  }
+  .cheats-panel {
+    position: absolute; top: 52px; right: 8px; width: 210px;
+    background: rgba(15, 20, 30, 0.95); border: 1px solid var(--accent);
+    border-radius: 12px; padding: 10px; display: none; flex-direction: column; gap: 8px; z-index: 20;
+  }
+  .cheats-panel.open { display: flex; }
+  .cheat-btn {
+    background: #232b3b; color: var(--text); border: 1px solid #3b475e;
+    border-radius: 8px; padding: 8px; font-size: 12px; font-weight: 700; text-align: left;
+  }
+  .cheat-btn.on { border-color: #22c55e; color: #86efac; }
+
+  .joy-zone {
+    position: absolute; left: 16px; bottom: 16px; width: 112px; height: 112px;
+    border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2);
+  }
+  .joy-knob {
+    position: absolute; left: 32px; top: 32px; width: 48px; height: 48px;
+    border-radius: 50%; background: rgba(245,158,11,0.85);
+  }
+  .weapons {
+    position: absolute; left: 138px; bottom: 16px; display: flex; gap: 6px; flex-wrap: wrap; max-width: 390px;
+  }
+  .wep-btn {
+    min-width: 64px; height: 46px; padding: 0 8px; border-radius: 12px; background: rgba(21,27,38,0.92);
+    border: 2px solid #374151; color: var(--text); font-weight: 800; font-size: 11px;
+  }
+  .wep-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(38,34,25,0.95); }
+  .action-pad {
+    position: absolute; right: 16px; bottom: 16px; display: grid;
+    grid-template-columns: repeat(2, 72px); gap: 8px;
+  }
+  .act-btn {
+    height: 52px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.22);
+    font-weight: 900; font-size: 12px; color: #fff; background: rgba(30,41,59,0.92);
+  }
+  .act-attack { background: rgba(239,68,68,0.92); }
+  .act-bhop { background: rgba(245,158,11,0.92); color: #111; }
+  .feed {
+    position: absolute; left: 50%; top: 60px; transform: translateX(-50%);
+    background: rgba(0,0,0,0.65); padding: 4px 12px; border-radius: 999px;
+    font-size: 12px; color: #fde68a; pointer-events: none; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<div id="menu" class="screen active">
+  <div class="top-bar">
+    <div>
+      <div style="font-weight:900;font-size:20px;letter-spacing:1px;">GOLDUSHKA v1.1</div>
+      <div style="font-size:12px;color:var(--muted);">Арсенал CS • Реалистичный синтез звука • Умные боты</div>
+    </div>
+    <div class="wallet" id="walletText">Кошелёк: 0</div>
+  </div>
+
+  <div class="row" id="modeList"></div>
+  <div class="row" id="diffList"></div>
+  <div class="skins" id="skinList"></div>
+  <button class="play-btn" id="playBtn">ИГРАТЬ</button>
+</div>
+
+<div id="game" class="screen">
+  <canvas id="canvas"></canvas>
+  <div class="feed" id="feed">Раунд начался</div>
+
+  <div class="hud-top">
+    <div class="hud-box" id="hudStats"></div>
+    <div class="hud-controls">
+      <button class="mini-btn" id="viewBtn">Вид: 3-е лицо</button>
+      <button class="mini-btn" id="cheatsBtn">Читы ▾</button>
+      <button class="mini-btn" id="soundBtn">Звук: ВКЛ</button>
+      <button class="mini-btn" id="menuBtn">Меню</button>
+    </div>
+  </div>
+
+  <div class="cheats-panel" id="cheatsPanel">
+    <button class="cheat-btn" id="cheatEsp">ESP: ВЫКЛ</button>
+    <button class="cheat-btn" id="cheatAim">АИМБОТ: ВЫКЛ</button>
+    <button class="cheat-btn" id="cheatWin">АВТО ПОБЕДА: ВЫКЛ</button>
+  </div>
+
+  <div class="joy-zone" id="joyZone"><div class="joy-knob" id="joyKnob"></div></div>
+
+  <div class="weapons" id="weaponBar"></div>
+
+  <div class="action-pad">
+    <button class="act-btn act-attack" id="btnAttack">АТАКА</button>
+    <button class="act-btn act-bhop" id="btnBhop">БХОП</button>
+    <button class="act-btn" id="btnBlock">БЛОК</button>
+    <button class="act-btn" id="btnReload">R</button>
+  </div>
+</div>
+
+<script>
+const MODES = [
+  { id: '1v1', label: '1v1 KT vs T', bots: 1 },
+  { id: '2v2', label: '2v2 KT vs T', bots: 2 },
+  { id: '3v3', label: '3v3 KT vs T', bots: 3 },
+  { id: 'duel', label: 'Дуэль', bots: 1 },
+  { id: 'arena', label: 'Арена', bots: 4 }
+];
+
+const DIFFS = [
+  { id: 'easy', label: 'Бот: Легко' },
+  { id: 'normal', label: 'Бот: Нормально' },
+  { id: 'hard', label: 'Бот: Сложно' },
+  { id: 'impossible', label: 'Бот: Невозможно' }
+];
+
+const BOT_PRESETS = {
+  easy:       { speed: 0.08, fireCd: 1500, spread: 0.42, strafeCd: 1300, dodgeChance: 0.15, blockChance: 0.05 },
+  normal:     { speed: 0.12, fireCd: 1000, spread: 0.25, strafeCd: 900,  dodgeChance: 0.30, blockChance: 0.15 },
+  hard:       { speed: 0.16, fireCd: 680,  spread: 0.14, strafeCd: 620,  dodgeChance: 0.50, blockChance: 0.28 },
+  impossible: { speed: 0.20, fireCd: 440,  spread: 0.06, strafeCd: 400,  dodgeChance: 0.75, blockChance: 0.45 }
+};
+
+const SKINS = [
+  { id: 'classic', name: 'Классик Золото', price: 0, grad: 'linear-gradient(90deg,#d97706,#fbbf24)' },
+  { id: 'neon', name: 'Кибер Неон', price: 200, grad: 'linear-gradient(90deg,#06b6d4,#a855f7)' },
+  { id: 'royal', name: 'Королевский', price: 250, grad: 'linear-gradient(90deg,#4f46e5,#f59e0b)' },
+  { id: 'magma', name: 'Магма', price: 400, grad: 'linear-gradient(90deg,#991b1b,#f97316)' },
+  { id: 'frost', name: 'Мороз', price: 300, grad: 'linear-gradient(90deg,#0284c7,#bae6fd)' },
+  { id: 'shadow', name: 'Тень', price: 0, grad: 'linear-gradient(90deg,#111827,#4b5563)' }
+];
+
+// Арсенал в стиле CS
+const WEAPONS = {
+  knife:  { slot: '1', name: 'Knife',     dmg: 52,  cd: 380,  mag: 1,  maxMag: 1,  range: 72,  speed: 18, color: '#e5e7eb', reloadMs: 0,    pellets: 1, spread: 0.0 },
+  glock:  { slot: '2', name: 'Glock-18',  dmg: 22,  cd: 165,  mag: 20, maxMag: 20, range: 520, speed: 17, color: '#94a3b8', reloadMs: 850,  pellets: 1, spread: 0.05 },
+  usp:    { slot: '2', name: 'USP-S',     dmg: 28,  cd: 210,  mag: 12, maxMag: 12, range: 580, speed: 19, color: '#cbd5e1', reloadMs: 850,  pellets: 1, spread: 0.025 },
+  deagle: { slot: '2', name: 'Deagle',    dmg: 58,  cd: 420,  mag: 7,  maxMag: 7,  range: 680, speed: 22, color: '#fbbf24', reloadMs: 1050, pellets: 1, spread: 0.04 },
+  ak47:   { slot: '3', name: 'AK-47',     dmg: 33,  cd: 135,  mag: 30, maxMag: 30, range: 660, speed: 21, color: '#f59e0b', reloadMs: 1150, pellets: 1, spread: 0.065 },
+  m4a4:   { slot: '3', name: 'M4A4',      dmg: 29,  cd: 115,  mag: 30, maxMag: 30, range: 640, speed: 21, color: '#60a5fa', reloadMs: 1100, pellets: 1, spread: 0.045 },
+  awp:    { slot: '4', name: 'AWP',       dmg: 115, cd: 980,  mag: 5,  maxMag: 5,  range: 920, speed: 30, color: '#38bdf8', reloadMs: 1550, pellets: 1, spread: 0.005 },
+  nova:   { slot: '5', name: 'Nova',      dmg: 22,  cd: 720,  mag: 8,  maxMag: 8,  range: 340, speed: 16, color: '#fb7185', reloadMs: 1300, pellets: 6, spread: 0.24 }
+};
+
+const state = {
+  coins: Number(localStorage.getItem('gold_coins') || 6134),
+  owned: JSON.parse(localStorage.getItem('gold_owned') || '["classic","neon","shadow"]'),
+  skin: localStorage.getItem('gold_skin') || 'shadow',
+  mode: '1v1',
+  difficulty: 'hard',
+  firstPerson: false,
+  sound: true,
+  cheats: { esp: false, aim: false, autoWin: false },
+  scoreCT: 0, scoreT: 0,
+  bhopCombo: 0,
+  blocking: false,
+  reloading: 0,
+  weapon: 'ak47',
+  mags: {},
+  player: { x: 180, y: 260, hp: 100, angle: 0, lastShot: 0 },
+  bots: [],
+  bullets: [],
+  joy: { dx: 0, dy: 0, active: false },
+  attackHeld: false
+};
+
+function resetMags() {
+  state.mags = {};
+  for (const [k, w] of Object.entries(WEAPONS)) state.mags[k] = w.maxMag;
+}
+resetMags();
+
+const saveProgress = () => {
+  localStorage.setItem('gold_coins', state.coins);
+  localStorage.setItem('gold_owned', JSON.stringify(state.owned));
+  localStorage.setItem('gold_skin', state.skin);
+};
+
+// Реалистичный синтез звуков оружия (шум выстрела + удар затвора + хвост)
+let audioCtx, noiseBuffer;
+function ensureAudio() {
+  if (!state.sound) return null;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (!noiseBuffer) {
+      const len = audioCtx.sampleRate * 1.0;
+      noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    return audioCtx;
+  } catch { return null; }
+}
+
+function playWeaponSound(weaponKey) {
+  const ctxAudio = ensureAudio();
+  if (!ctxAudio) return;
+  const now = ctxAudio.currentTime;
+
+  const profiles = {
+    knife:  { noiseDur: 0.05, hpFreq: 1800, lpFreq: 5200, punchFreq: 760,  punchEnd: 260, gain: 0.14 },
+    glock:  { noiseDur: 0.11, hpFreq: 650,  lpFreq: 3800, punchFreq: 210,  punchEnd: 58,  gain: 0.22 },
+    usp:    { noiseDur: 0.09, hpFreq: 950,  lpFreq: 2300, punchFreq: 165,  punchEnd: 52,  gain: 0.17 },
+    deagle: { noiseDur: 0.22, hpFreq: 420,  lpFreq: 3400, punchFreq: 135,  punchEnd: 34,  gain: 0.34 },
+    ak47:   { noiseDur: 0.19, hpFreq: 480,  lpFreq: 3200, punchFreq: 150,  punchEnd: 38,  gain: 0.30 },
+    m4a4:   { noiseDur: 0.15, hpFreq: 700,  lpFreq: 4200, punchFreq: 185,  punchEnd: 48,  gain: 0.26 },
+    awp:    { noiseDur: 0.36, hpFreq: 260,  lpFreq: 2800, punchFreq: 95,   punchEnd: 24,  gain: 0.42 },
+    nova:   { noiseDur: 0.26, hpFreq: 320,  lpFreq: 2400, punchFreq: 110,  punchEnd: 28,  gain: 0.36 }
+  };
+  const cfg = profiles[weaponKey] || profiles.ak47;
+
+  // Шум пороховых газов
+  const noise = ctxAudio.createBufferSource();
+  noise.buffer = noiseBuffer;
+  const hp = ctxAudio.createBiquadFilter();
+  hp.type = 'highpass'; hp.frequency.setValueAtTime(cfg.hpFreq, now);
+  const lp = ctxAudio.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(cfg.lpFreq, now);
+  lp.frequency.exponentialRampToValueAtTime(320, now + cfg.noiseDur);
+
+  const nGain = ctxAudio.createGain();
+  nGain.gain.setValueAtTime(0.001, now);
+  nGain.gain.linearRampToValueAtTime(cfg.gain, now + 0.004);
+  nGain.gain.exponentialRampToValueAtTime(0.001, now + cfg.noiseDur);
+
+  noise.connect(hp); hp.connect(lp); lp.connect(nGain); nGain.connect(ctxAudio.destination);
+  noise.start(now); noise.stop(now + cfg.noiseDur + 0.02);
+
+  // Низкочастотный удар затвора/отдачи
+  const osc = ctxAudio.createOscillator();
+  osc.type = weaponKey === 'knife' ? 'triangle' : 'sine';
+  osc.frequency.setValueAtTime(cfg.punchFreq, now);
+  osc.frequency.exponentialRampToValueAtTime(cfg.punchEnd, now + Math.min(0.18, cfg.noiseDur));
+
+  const oGain = ctxAudio.createGain();
+  oGain.gain.setValueAtTime(cfg.gain * 0.85, now);
+  oGain.gain.exponentialRampToValueAtTime(0.001, now + Math.min(0.2, cfg.noiseDur));
+
+  osc.connect(oGain); oGain.connect(ctxAudio.destination);
+  osc.start(now); osc.stop(now + Math.min(0.22, cfg.noiseDur + 0.02));
+}
+
+function playReloadSound() {
+  const ctxAudio = ensureAudio();
+  if (!ctxAudio) return;
+  const now = ctxAudio.currentTime;
+  [900, 1450].forEach((freq, idx) => {
+    const osc = ctxAudio.createOscillator();
+    const g = ctxAudio.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+    g.gain.setValueAtTime(0.04, now + idx * 0.16);
+    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.06);
+    osc.connect(g); g.connect(ctxAudio.destination);
+    osc.start(now + idx * 0.16); osc.stop(now + idx * 0.16 + 0.07);
+  });
+}
+
+// Панель оружия
+const weaponBar = document.getElementById('weaponBar');
+function renderWeaponBar() {
+  weaponBar.innerHTML = '';
+  for (const [key, w] of Object.entries(WEAPONS)) {
+    const btn = document.createElement('button');
+    btn.className = 'wep-btn' + (state.weapon === key ? ' active' : '');
+    btn.textContent = `${w.slot} • ${w.name}`;
+    btn.onclick = () => {
+      state.weapon = key;
+      state.reloading = 0;
+      playReloadSound();
+      renderWeaponBar();
+    };
+    weaponBar.appendChild(btn);
+  }
+}
+renderWeaponBar();
+
+// Меню
+const modeList = document.getElementById('modeList');
+const diffList = document.getElementById('diffList');
+const skinList = document.getElementById('skinList');
+const walletText = document.getElementById('walletText');
+
+function renderMenu() {
+  walletText.textContent = `Кошелёк: ${state.coins}`;
+  modeList.innerHTML = '';
+  MODES.forEach(m => {
+    const btn = document.createElement('button');
+    btn.className = 'chip' + (state.mode === m.id ? ' active' : '');
+    btn.textContent = m.label;
+    btn.onclick = () => { state.mode = m.id; renderMenu(); };
+    modeList.appendChild(btn);
+  });
+
+  diffList.innerHTML = '';
+  DIFFS.forEach(d => {
+    const btn = document.createElement('button');
+    btn.className = 'chip' + (state.difficulty === d.id ? ' active' : '');
+    btn.textContent = d.label;
+    btn.onclick = () => { state.difficulty = d.id; renderMenu(); };
+    diffList.appendChild(btn);
+  });
+
+  skinList.innerHTML = '';
+  SKINS.forEach(s => {
+    const owned = state.owned.includes(s.id);
+    const selected = state.skin === s.id;
+    const card = document.createElement('div');
+    card.className = 'skin-card' + (selected ? ' selected' : '');
+    card.innerHTML = `
+      <div class="skin-preview" style="background:${s.grad}"></div>
+      <div class="skin-name">${s.name}</div>
+      <div class="skin-sub">${selected ? 'Выбран' : owned ? 'Куплен' : `${s.price} монет`}</div>
+    `;
+    card.onclick = () => {
+      if (owned) { state.skin = s.id; saveProgress(); renderMenu(); }
+      else if (state.coins >= s.price) {
+        state.coins -= s.price;
+        state.owned.push(s.id);
+        state.skin = s.id;
+        saveProgress();
+        renderMenu();
+      }
+    };
+    skinList.appendChild(card);
+  });
+}
+renderMenu();
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const feed = document.getElementById('feed');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function spawnRound() {
+  const modeObj = MODES.find(m => m.id === state.mode) || MODES[0];
+  state.player.x = canvas.width * 0.22;
+  state.player.y = canvas.height * 0.55;
+  state.player.hp = 100;
+  resetMags();
+  state.reloading = 0;
+  state.bullets = [];
+  state.bots = [];
+  const botWeapons = ['glock', 'ak47', 'm4a4', 'deagle', 'awp'];
+  for (let i = 0; i < modeObj.bots; i++) {
+    const bw = state.difficulty === 'impossible' && i === 0 ? 'awp' : botWeapons[(i + 1) % botWeapons.length];
+    state.bots.push({
+      name: `T_${i + 1}`,
+      x: canvas.width * 0.76,
+      y: canvas.height * (0.25 + (i * 0.5) / Math.max(1, modeObj.bots - 1)),
+      hp: 100,
+      angle: Math.PI,
+      lastShot: 0,
+      strafeDir: i % 2 === 0 ? 1 : -1,
+      nextStrafe: 0,
+      blockUntil: 0,
+      weapon: bw
+    });
+  }
+}
+
+function setFeed(text) { feed.textContent = text; }
+
+function shoot(fromPlayer, x, y, angle, weaponKey) {
+  const w = WEAPONS[weaponKey] || WEAPONS.ak47;
+  if (fromPlayer) {
+    if (state.reloading > 0) return;
+    if (state.mags[weaponKey] <= 0) { startReload(); return; }
+    state.mags[weaponKey]--;
+    playWeaponSound(weaponKey);
+  }
+  const pellets = fromPlayer ? w.pellets : 1;
+  for (let i = 0; i < pellets; i++) {
+    const spreadAngle = angle + (Math.random() - 0.5) * (fromPlayer ? w.spread : 0.14);
+    state.bullets.push({
+      fromPlayer, x, y,
+      vx: Math.cos(spreadAngle) * w.speed,
+      vy: Math.sin(spreadAngle) * w.speed,
+      dmg: fromPlayer ? w.dmg : (weaponKey === 'awp' ? 36 : weaponKey === 'deagle' ? 24 : 13),
+      life: Math.ceil(w.range / w.speed)
+    });
+  }
+}
+
+function startReload() {
+  const w = WEAPONS[state.weapon];
+  if (state.weapon === 'knife' || state.reloading > 0 || state.mags[state.weapon] === w.maxMag) return;
+  state.reloading = w.reloadMs;
+  playReloadSound();
+  setFeed(`Перезарядка ${w.name}...`);
+}
+
+const joyZone = document.getElementById('joyZone');
+const joyKnob = document.getElementById('joyKnob');
+joyZone.addEventListener('pointerdown', e => { state.joy.active = true; updateJoy(e); });
+window.addEventListener('pointermove', e => { if (state.joy.active) updateJoy(e); });
+window.addEventListener('pointerup', () => {
+  state.joy.active = false; state.joy.dx = 0; state.joy.dy = 0;
+  joyKnob.style.left = '32px'; joyKnob.style.top = '32px';
+});
+function updateJoy(e) {
+  const r = joyZone.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2);
+  let dy = e.clientY - (r.top + r.height / 2);
+  const dist = Math.hypot(dx, dy);
+  const max = 32;
+  if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; }
+  joyKnob.style.left = `${32 + dx}px`;
+  joyKnob.style.top = `${32 + dy}px`;
+  state.joy.dx = dx / max;
+  state.joy.dy = dy / max;
+}
+
+const btnAttack = document.getElementById('btnAttack');
+btnAttack.addEventListener('pointerdown', () => { ensureAudio(); state.attackHeld = true; });
+window.addEventListener('pointerup', () => state.attackHeld = false);
+
+document.getElementById('btnBhop').onclick = () => {
+  state.bhopCombo++;
+  state.player.x += Math.cos(state.player.angle) * 28;
+  state.player.y += Math.sin(state.player.angle) * 28;
+  playReloadSound();
+};
+const btnBlock = document.getElementById('btnBlock');
+btnBlock.addEventListener('pointerdown', () => state.blocking = true);
+window.addEventListener('pointerup', () => state.blocking = false);
+document.getElementById('btnReload').onclick = startReload;
+
+document.getElementById('playBtn').onclick = () => {
+  ensureAudio();
+  document.getElementById('menu').classList.remove('active');
+  document.getElementById('game').classList.add('active');
+  spawnRound();
+};
+document.getElementById('menuBtn').onclick = () => {
+  document.getElementById('game').classList.remove('active');
+  document.getElementById('menu').classList.add('active');
+  renderMenu();
+};
+document.getElementById('viewBtn').onclick = e => {
+  state.firstPerson = !state.firstPerson;
+  e.target.textContent = state.firstPerson ? 'Вид: 1-е лицо' : 'Вид: 3-е лицо';
+};
+document.getElementById('soundBtn').onclick = e => {
+  state.sound = !state.sound;
+  e.target.textContent = state.sound ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ';
+  if (state.sound) playReloadSound();
+};
+document.getElementById('cheatsBtn').onclick = () => {
+  document.getElementById('cheatsPanel').classList.toggle('open');
+};
+function bindCheat(id, key, label) {
+  const el = document.getElementById(id);
+  el.onclick = () => {
+    state.cheats[key] = !state.cheats[key];
+    el.classList.toggle('on', state.cheats[key]);
+    el.textContent = `${label}: ${state.cheats[key] ? 'ВКЛ' : 'ВЫКЛ'}`;
+  };
+}
+bindCheat('cheatEsp', 'esp', 'ESP');
+bindCheat('cheatAim', 'aim', 'АИМБОТ');
+bindCheat('cheatWin', 'autoWin', 'АВТО ПОБЕДА');
+
+function updateBotAI(bot, player, diffKey, dt, now) {
+  const cfg = BOT_PRESETS[diffKey] || BOT_PRESETS.hard;
+  const dx = player.x - bot.x;
+  const dy = player.y - bot.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const toPlayer = Math.atan2(dy, dx);
+
+  bot.angle = toPlayer;
+
+  if (now >= bot.nextStrafe) {
+    bot.strafeDir = Math.random() < 0.5 ? -1 : 1;
+    bot.nextStrafe = now + cfg.strafeCd * (0.7 + Math.random() * 0.6);
+    if (bot.hp < 45 && Math.random() < cfg.blockChance) {
+      bot.blockUntil = now + 550;
+    }
+  }
+
+  let vx = 0, vy = 0;
+  if (bot.hp < 35 && Math.random() < cfg.dodgeChance) {
+    vx -= Math.cos(toPlayer) * cfg.speed * 1.1;
+    vy -= Math.sin(toPlayer) * cfg.speed * 1.1;
+  } else if (dist > 240) {
+    vx += Math.cos(toPlayer) * cfg.speed;
+    vy += Math.sin(toPlayer) * cfg.speed;
+  } else if (dist < 115) {
+    vx -= Math.cos(toPlayer) * cfg.speed * 0.85;
+    vy -= Math.sin(toPlayer) * cfg.speed * 0.85;
+  }
+
+  const perp = toPlayer + (Math.PI / 2) * bot.strafeDir;
+  vx += Math.cos(perp) * cfg.speed * 0.9;
+  vy += Math.sin(perp) * cfg.speed * 0.9;
+
+  bot.x = Math.max(36, Math.min(canvas.width - 36, bot.x + vx * dt));
+  bot.y = Math.max(36, Math.min(canvas.height - 36, bot.y + vy * dt));
+
+  if (!state.cheats.autoWin && now - bot.lastShot >= cfg.fireCd) {
+    bot.lastShot = now;
+    const shotAngle = toPlayer + (Math.random() - 0.5) * cfg.spread;
+    shoot(false, bot.x + Math.cos(shotAngle) * 20, bot.y + Math.sin(shotAngle) * 20, shotAngle, bot.weapon);
+  }
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(40, now - lastTime);
+  lastTime = now;
+
+  if (document.getElementById('game').classList.contains('active')) {
+    update(dt, now);
+    draw(now);
+  }
+  requestAnimationFrame(loop);
+}
+
+function update(dt, now) {
+  const p = state.player;
+  const speed = 0.22 * dt;
+  p.x = Math.max(30, Math.min(canvas.width - 30, p.x + state.joy.dx * speed));
+  p.y = Math.max(30, Math.min(canvas.height - 30, p.y + state.joy.dy * speed));
+
+  let nearest = null, bestDist = Infinity;
+  for (const b of state.bots) {
+    const d = Math.hypot(b.x - p.x, b.y - p.y);
+    if (d < bestDist) { bestDist = d; nearest = b; }
+  }
+  if (nearest) {
+    const targetAngle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+    p.angle = state.cheats.aim ? targetAngle : (Math.hypot(state.joy.dx, state.joy.dy) > 0.15 ? Math.atan2(state.joy.dy, state.joy.dx) : targetAngle);
+  }
+
+  if (state.reloading > 0) {
+    state.reloading -= dt;
+    if (state.reloading <= 0) {
+      state.reloading = 0;
+      state.mags[state.weapon] = WEAPONS[state.weapon].maxMag;
+      playReloadSound();
+      setFeed('Магазин полон');
+    }
+  }
+
+  const w = WEAPONS[state.weapon];
+  if (state.attackHeld && now - p.lastShot >= w.cd) {
+    p.lastShot = now;
+    shoot(true, p.x, p.y, p.angle, state.weapon);
+  }
+
+  for (const b of state.bots) {
+    updateBotAI(b, p, state.difficulty, dt, now);
+  }
+
+  for (let i = state.bullets.length - 1; i >= 0; i--) {
+    const bl = state.bullets[i];
+    bl.x += bl.vx; bl.y += bl.vy; bl.life--;
+    let hit = false;
+
+    if (bl.fromPlayer) {
+      for (let j = state.bots.length - 1; j >= 0; j--) {
+        const b = state.bots[j];
+        if (Math.hypot(bl.x - b.x, bl.y - b.y) < 24) {
+          const dmg = now < b.blockUntil ? bl.dmg * 0.35 : bl.dmg;
+          b.hp -= dmg;
+          hit = true;
+          if (b.hp <= 0) {
+            state.bots.splice(j, 1);
+            state.coins += 30;
+            saveProgress();
+            setFeed(`КТ фрагнул ${b.name} (+30)`);
+          }
+          break;
+        }
+      }
+    } else if (Math.hypot(bl.x - p.x, bl.y - p.y) < 22) {
+      const dmg = state.blocking ? bl.dmg * 0.25 : bl.dmg;
+      p.hp -= dmg;
+      hit = true;
+      if (p.hp <= 0) {
+        state.scoreT++;
+        setFeed('Раунд за T! Бот победил');
+        spawnRound();
+      }
+    }
+
+    if (hit || bl.life <= 0) state.bullets.splice(i, 1);
+  }
+
+  if (state.bots.length === 0) {
+    state.scoreCT++;
+    state.coins += 100;
+    saveProgress();
+    setFeed('Победа КТ! +100 монет');
+    spawnRound();
+  }
+
+  const magText = state.reloading > 0 ? 'R...' : `${state.mags[state.weapon]}/${w.maxMag}`;
+  document.getElementById('hudStats').innerHTML = `
+    <b>ОРУЖИЕ:</b> ${w.name} &nbsp;|&nbsp; <b>КТ : T:</b> ${state.scoreCT} : ${state.scoreT} &nbsp;|&nbsp; <b>HP:</b> ${Math.max(0, Math.round(p.hp))}<br>
+    <b>ЗОЛОТО:</b> ${state.coins} &nbsp;|&nbsp; <b>БХОП:</b> x${state.bhopCombo} &nbsp;|&nbsp; <b>ПАТРОНЫ:</b> ${magText}
+  `;
+}
+
+function draw(now) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  for (let x = 0; x < canvas.width; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+  for (let y = 0; y < canvas.height; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+
+  const p = state.player;
+  const w = WEAPONS[state.weapon];
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.angle);
+  ctx.fillStyle = state.skin === 'shadow' ? '#64748b' : '#3b82f6';
+  ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = w.color;
+  ctx.fillRect(10, -3, state.weapon === 'awp' ? 28 : 18, 6);
+  if (state.blocking) {
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 24, -0.8, 0.8); ctx.stroke();
+  }
+  ctx.restore();
+
+  for (const b of state.bots) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.angle);
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fca5a5';
+    ctx.fillRect(10, -3, 16, 6);
+    if (now < b.blockUntil) {
+      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 24, -0.8, 0.8); ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = '#111827'; ctx.fillRect(b.x - 20, b.y - 28, 40, 6);
+    ctx.fillStyle = '#22c55e'; ctx.fillRect(b.x - 20, b.y - 28, 40 * Math.max(0, b.hp / 100), 6);
+
+    if (state.cheats.esp) {
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2;
+      ctx.strokeRect(b.x - 22, b.y - 22, 44, 44);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+  }
+
+  for (const bl of state.bullets) {
+    ctx.fillStyle = bl.fromPlayer ? '#fde047' : '#fb7185';
+    ctx.beginPath(); ctx.arc(bl.x, bl.y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  if (state.firstPerson) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 2;
+    const cx = canvas.width / 2, cy = canvas.height / 2;
+    ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx, cy - 14); ctx.lineTo(cx, cy + 14); ctx.stroke();
+  }
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
